@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POS Fried Chicken</title>
+<style>
+body{font-family:sans-serif;background:rgb(246,247,251);margin:0;padding:12px}
+.top{background:rgb(220,38,38);color:white;padding:16px;border-radius:16px}
+.top b{font-size:20px}
+.jamBox{margin-top:6px;background:rgb(127,29,29);padding:8px;border-radius:10px;font-size:13px}
+.rekap{background:rgb(15,23,42);color:white;padding:16px;border-radius:16px;margin-top:12px}
+.rekap h2{margin:4px 0;font-size:28px}
+.rekapGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.rekapBox{background:rgb(30,41,59);padding:10px;border-radius:12px;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.btn{background:white;padding:12px;border-radius:14px;border:1px solid rgb(221,221,221);text-align:center;font-weight:bold}
+.btn small{display:block;font-weight:normal;color:rgb(102,102,102);font-size:12px}
+input{width:100%;padding:12px;margin:5px 0;border:1px solid rgb(221,221,221);border-radius:10px;box-sizing:border-box;font-size:16px}
+.bayar{width:100%;padding:14px;background:rgb(22,163,74);color:white;border:0;border-radius:12px;font-weight:bold;font-size:16px;margin-top:8px}
+.adminBtn{width:100%;padding:12px;background:rgb(15,23,42);color:white;border:0;border-radius:12px;font-weight:bold;margin-top:8px}
+.item{background:white;padding:10px;border-radius:12px;margin:6px 0;display:flex;justify-content:space-between;align-items:center}
+.hapus{background:rgb(254,226,226);color:rgb(220,38,38);border:0;padding:6px 10px;border-radius:8px;font-weight:bold}
+.keranjang{background:white;padding:12px;border-radius:14px}
+.kelola{background:white;padding:12px;border-radius:14px;margin-top:12px;border:2px dashed rgb(220,38,38)}
+.struk{background:white;padding:16px;border-radius:14px;margin-top:12px;border:1px dashed rgb(153,153,153);font-family:monospace}
+</style>
+</head>
+<body>
+<div class="top"><b>POS Fried Chicken</b><div>Mode: <span id="modeLabel">JUALAN</span></div><div class="jamBox" id="jam">Memuat...</div></div>
+<div class="rekap">
+<div style="font-size:13px">REKAP HARI INI - <span id="tglRekap"></span></div>
+<div>Total Uang Masuk</div><h2 id="totalMasuk">Rp 0</h2>
+<div class="rekapGrid">
+<div class="rekapBox"><div>Transaksi</div><b id="jmlTransaksi">0</b><div style="font-size:11px">kali</div></div>
+<div class="rekapBox"><div>Item Terjual</div><b id="jmlItem">0</b><div style="font-size:11px">pcs</div></div>
+</div>
+<button class="adminBtn" style="background:rgb(22,163,74)" onclick="cetakRekap()">CETAK REKAP HARIAN</button>
+</div>
+<div id="menuGrid" class="grid"></div>
+<div class="keranjang">
+<b>Keranjang</b><div id="list"></div>
+<div style="display:flex;justify-content:space-between;margin-top:10px"><b>Total</b><b id="total">Rp 0</b></div>
+<input id="bayarInput" type="number" placeholder="Uang pembeli, contoh: 50000">
+<button class="bayar" onclick="bayar()">BAYAR</button>
+<div id="kembalian" style="text-align:center;margin-top:8px;font-weight:bold"></div>
+</div>
+<div id="strukArea" style="display:none">
+<div class="struk" id="strukIsi"></div>
+<button class="bayar" style="background:rgb(15,23,42)" onclick="cetakStruk()">CETAK STRUK - BUKA TAB BARU</button>
+<button class="adminBtn" onclick="tutupStruk()">Tutup Struk</button>
+</div>
+<div style="background:white;padding:12px;border-radius:14px;margin-top:12px">
+<b>MODE BOS</b><br><small>Masukkan PIN lalu pencet Buka</small>
+<input id="pinInput" type="password" placeholder="PIN Bos, default 1234">
+<button class="adminBtn" onclick="bukaAdmin()">BUKA MODE BOS</button>
+<button class="adminBtn" id="keluarBtn" onclick="keluarAdmin()" style="display:none;background:rgb(220,38,38)">Keluar Mode Bos</button>
+</div>
+<div id="kelolaArea" style="display:none">
+<div class="kelola">
+<b>Kelola Menu (Mode Bos)</b>
+<input id="namaBaru" placeholder="Nama item baru">
+<input id="hargaBaru" type="number" placeholder="Harga, contoh: 18000">
+<input id="stokBaru" type="number" placeholder="Stok awal, contoh: 50">
+<button class="bayar" style="background:rgb(15,23,42)" onclick="tambahItem()">TAMBAH ITEM BARU</button>
+<div id="daftarKelola" style="margin-top:12px"></div>
+<hr><b>Ganti PIN Bos</b>
+<input id="pinBaru" type="password" placeholder="PIN baru 4 digit">
+<button class="adminBtn" onclick="gantiPin()">Ganti PIN</button>
+</div>
+</div>
+<h3>Riwayat Transaksi</h3>
+<div id="riwayat"></div>
+<p style="text-align:center;color:rgb(153,153,153);font-size:12px">Hapus hanya bisa satu-satu, harus pakai PIN</p>
+<img src="x" style="display:none" onerror="try{if(document.getElementById('jam').innerText.indexOf('Memuat')>=0){eval(document.getElementById('s1').innerHTML)}}catch(e){}">
+<script id="s1">
+var PIN="1234";
+var isAdmin=false;
+var items=[
+{nama:"Ayam Crispy Original",harga:15000,stok:50},
+{nama:"Ayam Crispy Pedas",harga:16000,stok:50},
+{nama:"Ayam Geprek",harga:18000,stok:30},
+{nama:"Sayap Crispy (2 pcs)",harga:12000,stok:40},
+{nama:"Nasi Putih",harga:5000,stok:100},
+{nama:"Es Teh Manis",harga:5000,stok:100}
+];
+var cart=[];
+var riwayat=[];
+var strukAktif="";
+function rp(n){var s=n.toString();var o="";while(s.length>3){o="."+s.slice(-3)+o;s=s.slice(0,-3);}return "Rp "+s+o;}
+function updateJam(){
+var n=new Date();
+var hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][n.getDay()];
+var tgl=n.getDate()+"-"+(n.getMonth()+1)+"-"+n.getFullYear();
+document.getElementById("jam").innerText=hari+", "+tgl+" - "+n.toLocaleTimeString()+" WIB";
+document.getElementById("tglRekap").innerText=hari+", "+tgl;
+}
+setInterval(updateJam,1000); updateJam();
+function renderMenu(){
+var h="";
+for(var i=0;i<items.length;i++){
+var it=items[i];
+var label=it.stok<=0?"<small style='color:red;font-weight:bold'>STOK HABIS - TETAP BISA JUAL</small>":"<small>Stok: "+it.stok+"</small>";
+h+="<div class='btn' onclick='tambah("+i+")'>"+it.nama+"<small>"+rp(it.harga)+"</small>"+label+"</div>";
+}
+document.getElementById("menuGrid").innerHTML=h;
+}
+function tambah(i){
+var ada=null;
+for(var k=0;k<cart.length;k++){if(cart[k].idx==i) ada=cart[k];}
+if(ada) ada.qty++; else cart.push({idx:i,qty:1});
+tampil();
+}
+function hitungRekap(){
+var total=0; var itemTerjual=0;
+for(var i=0;i<riwayat.length;i++){total+=riwayat[i].total; itemTerjual+=riwayat[i].qtyTotal;}
+document.getElementById("totalMasuk").innerText=rp(total);
+document.getElementById("jmlTransaksi").innerText=riwayat.length;
+document.getElementById("jmlItem").innerText=itemTerjual;
+return {total:total,itemTerjual:itemTerjual};
+}
+function tampil(){
+renderMenu();
+var h=""; var t=0;
+for(var i=0;i<cart.length;i++){
+var c=cart[i]; var it=items[c.idx]; var sub=it.harga*c.qty; t+=sub;
+h+="<div class='item'><div><b>"+it.nama+"</b><br><small>"+c.qty+" x "+rp(it.harga)+"</small></div><div><b>"+rp(sub)+"</b><br><button class='hapus' onclick='hapusItem("+i+")'>Hapus</button></div></div>";
+}
+document.getElementById("list").innerHTML=h||"<p style='color:rgb(153,153,153);text-align:center'>Belum ada barang</p>";
+document.getElementById("total").innerText=rp(t);
+var rh="";
+for(var j=0;j<riwayat.length;j++){
+var rr=riwayat[j];
+rh+="<div class='item'><div><b>"+rr.isi+"</b><br><small>"+rr.waktu+"</small></div><div style='text-align:right'><b>"+rp(rr.total)+"</b><br><button class='hapus' onclick='hapusSatuRiwayat("+j+")'>Hapus (PIN)</button><br><button style='margin-top:4px;padding:6px 10px;border-radius:8px;border:1px solid rgb(221,221,221);background:white' onclick='cetakUlang("+j+")'>Cetak Lagi</button></div></div>";
+}
+document.getElementById("riwayat").innerHTML=rh||"<p style='color:rgb(153,153,153);text-align:center'>Belum ada transaksi</p>";
+hitungRekap();
+if(isAdmin) renderKelola();
+}
+function hapusItem(i){cart.splice(i,1); tampil();}
+function bayar(){
+var t=0; var qtyTotal=0;
+for(var i=0;i<cart.length;i++){t+=items[cart[i].idx].harga*cart[i].qty; qtyTotal+=cart[i].qty;}
+var uang=parseInt(document.getElementById("bayarInput").value);
+if(cart.length==0) return alert("Keranjang masih kosong");
+if(!uang) return alert("Isi uang pembeli dulu");
+if(uang<t) return alert("Uang kurang, totalnya "+rp(t));
+var kembali=uang-t;
+document.getElementById("kembalian").innerText="Kembalian: "+rp(kembali);
+var isi=""; var detailStruk="";
+for(var k=0;k<cart.length;k++){
+var it=items[cart[k].idx];
+isi+=cart[k].qty+"x "+it.nama+", ";
+detailStruk+=cart[k].qty+" x "+it.nama+"<br>"+rp(it.harga)+" x "+cart[k].qty+" = "+rp(it.harga*cart[k].qty)+"<br>";
+}
+for(var m=0;m<cart.length;m++){items[cart[m].idx].stok-=cart[m].qty;}
+var n=new Date();
+var waktu=n.getDate()+"-"+(n.getMonth()+1)+"-"+n.getFullYear()+" "+n.toLocaleTimeString();
+var hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][n.getDay()];
+var strukHtml="<div style='text-align:center'><b>POS FRIED CHICKEN</b><br>------------------------------<br>"+hari+", "+waktu+"<br>------------------------------</div>"+detailStruk+"------------------------------<br><b>Total: "+rp(t)+"</b><br>Bayar: "+rp(uang)+"<br>Kembalian: "+rp(kembali)+"<br>------------------------------<br><div style='text-align:center'>Terima Kasih<br>Sudah Berbelanja</div>";
+strukAktif=strukHtml;
+document.getElementById("strukIsi").innerHTML=strukHtml;
+document.getElementById("strukArea").style.display="block";
+riwayat.unshift({isi:isi,total:t,qtyTotal:qtyTotal,waktu:waktu,struk:strukHtml});
+cart=[]; document.getElementById("bayarInput").value="";
+tampil();
+}
+function cetakStruk(){
+if(!strukAktif) return alert("Belum ada struk");
+var w=window.open("","_blank");
+w.document.write("<html><head><title>Struk</title><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{font-family:monospace;padding:16px;font-size:16px} button{width:100%;padding:14px;background:rgb(15,23,42);color:white;border:0;border-radius:10px;font-weight:bold;margin-top:16px}</style></head><body>"+strukAktif+"<button onclick='window.print()'>PRINT / SIMPAN PDF</button></body></html>");
+w.document.close();
+}
+function tutupStruk(){document.getElementById("strukArea").style.display="none";}
+function cetakUlang(j){
+strukAktif=riwayat[j].struk;
+document.getElementById("strukIsi").innerHTML=riwayat[j].struk;
+document.getElementById("strukArea").style.display="block";
+window.scrollTo(0,0);
+}
+function cetakRekap(){
+var r=hitungRekap();
+var n=new Date();
+var hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][n.getDay()];
+var tgl=n.getDate()+"-"+(n.getMonth()+1)+"-"+n.getFullYear()+" "+n.toLocaleTimeString();
+var html="<div style='text-align:center'><b>REKAP HARIAN</b><br>POS FRIED CHICKEN<br>------------------------------<br>"+hari+", "+tgl+"<br>------------------------------</div><b>Total Uang Masuk: "+rp(r.total)+"</b><br>Jumlah Transaksi: "+riwayat.length+" kali<br>Total Item Terjual: "+r.itemTerjual+" pcs<br>------------------------------<br>";
+for(var i=0;i<riwayat.length;i++){html+=(i+1)+". "+riwayat[i].isi+" = "+rp(riwayat[i].total)+"<br>";}
+html+="------------------------------<br><div style='text-align:center'>Tutup Toko - Terima Kasih</div>";
+strukAktif=html;
+document.getElementById("strukIsi").innerHTML=html;
+document.getElementById("strukArea").style.display="block";
+window.scrollTo(0,0);
+}
+function cekPin(){
+var p=document.getElementById("pinInput").value;
+if(p==PIN) return true;
+alert("PIN salah! PIN default 1234");
+return false;
+}
+function bukaAdmin(){
+if(cekPin()){
+isAdmin=true;
+document.getElementById("kelolaArea").style.display="block";
+document.getElementById("keluarBtn").style.display="block";
+document.getElementById("modeLabel").innerText="BOS (PIN OK)";
+alert("Selamat datang Bos!");
+tampil();
+}
+}
+function keluarAdmin(){
+isAdmin=false;
+document.getElementById("kelolaArea").style.display="none";
+document.getElementById("keluarBtn").style.display="none";
+document.getElementById("modeLabel").innerText="JUALAN";
+tampil();
+}
+function tambahItem(){
+var nama=document.getElementById("namaBaru").value;
+var harga=parseInt(document.getElementById("hargaBaru").value);
+var stok=parseInt(document.getElementById("stokBaru").value||"0");
+if(!nama||!harga) return alert("Isi nama dan harga dulu");
+items.push({nama:nama,harga:harga,stok:stok});
+document.getElementById("namaBaru").value=""; document.getElementById("hargaBaru").value=""; document.getElementById("stokBaru").value="";
+tampil(); alert("Item ditambah!");
+}
+function renderKelola(){
+var h="";
+for(var i=0;i<items.length;i++){
+var it=items[i];
+h+="<div class='item'><div style='flex:1'><input id='n"+i+"' value='"+it.nama+"'><input id='h"+i+"' type='number' value='"+it.harga+"'><input id='s"+i+"' type='number' value='"+it.stok+"'></div><div style='margin-left:8px'><button class='bayar' style='padding:8px 10px;font-size:12px;background:rgb(15,23,42)' onclick='simpanEdit("+i+")'>Simpan</button><br><button class='hapus' style='margin-top:6px' onclick='hapusBarang("+i+")'>Hapus</button><br><button style='margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid rgb(221,221,221);background:white' onclick='tambahStok("+i+",10)'>+10 Stok</button><br><button style='margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid rgb(221,221,221);background:white' onclick='tambahStok("+i+",-1)'>-1 Stok</button></div></div>";
+}
+document.getElementById("daftarKelola").innerHTML=h;
+}
+function simpanEdit(i){
+if(!cekPin()) return;
+items[i].nama=document.getElementById("n"+i).value;
+items[i].harga=parseInt(document.getElementById("h"+i).value);
+items[i].stok=parseInt(document.getElementById("s"+i).value);
+tampil(); alert("Disimpan!");
+}
+function hapusBarang(i){
+if(!cekPin()) return;
+if(confirm("Hapus item "+items[i].nama+"?")){items.splice(i,1); tampil();}
+}
+function tambahStok(i,jml){
+if(!cekPin()) return;
+items[i].stok+=jml;
+tampil();
+}
+function gantiPin(){
+var p=document.getElementById("pinBaru").value;
+if(p.length<4) return alert("PIN minimal 4 digit");
+PIN=p;
+document.getElementById("pinBaru").value="";
+alert("PIN berhasil diganti jadi "+p);
+}
+function hapusSatuRiwayat(j){
+if(!cekPin()) return;
+if(confirm("Hapus transaksi ini?")){riwayat.splice(j,1); tampil();}
+}
+tampil();
+</script>
+</body>
+</html>
